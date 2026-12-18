@@ -1,12 +1,12 @@
 
 import os
-from typing import Literal
+import time
 
-from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import types, errors
+from dotenv import load_dotenv
+from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
-
 # Load API key
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -62,6 +62,7 @@ def analyze_feedback(feedback: str, max_attempts: int = 3):
 
             return result
 
+        
         except (ValidationError, ValueError) as error:
             print(f"Attempt {attempt} failed: {error}")
 
@@ -76,13 +77,25 @@ def analyze_feedback(feedback: str, max_attempts: int = 3):
                 f"Validation error: {error}"
             )
 
+        except errors.ServerError as error:
+            print(f"Gemini server error: {error}")
+
+            if attempt == max_attempts:
+                raise RuntimeError(
+                    "Gemini is temporarily unavailable. "
+                    "Please try again later."
+                ) from error
+
+            wait_time = 2 ** attempt
+            print(f"Retrying in {wait_time} seconds...")
+            time.sleep(wait_time)
+
     raise RuntimeError("Analysis failed")
 
 
 # Test the project
 if __name__ == "__main__":
     student_feedback = (
-        "The library is not clean and computers are not working properly."
+    "The college has a library and computer laboratory."
 )
-
     analyze_feedback(student_feedback)
